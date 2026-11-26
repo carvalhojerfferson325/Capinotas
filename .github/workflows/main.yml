@@ -24,3 +24,9 @@ jobs:
 
       - name: Compilar APK Debug
         run: gradle assembleDebug --stacktrace
+
+      - name: Enviar APK para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: capinotas-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
