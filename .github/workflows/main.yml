@@ -19,13 +19,8 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Dar permissão ao Gradle e compilar APK
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Enviar APK para download
-        uses: actions/upload-artifact@v4
-        with:
-          name: Capinotas-APK
-          path: "**/*.apk"
+      - name: Compilar APK Debug
+        run: gradle assembleDebug --stacktrace
