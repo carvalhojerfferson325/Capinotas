@@ -108,36 +108,336 @@ c.getSharedPreferences("capi",0).edit().putString("notes",a.toString()).apply()}
  Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomEnd){FloatingActionButton(onClick=onNew,modifier=Modifier.padding(end=20.dp,bottom=76.dp),containerColor=purple,contentColor=Color.White){Icon(Icons.Default.Add,null)}}
 }
 
-@Composable private fun Editor(n:Note,onBack:()->Unit,onSave:(Note)->Unit,onDelete:(Long)->Unit){
- var title by remember(n.id){mutableStateOf(n.title)};var body by remember(n.id){mutableStateOf(n.body)}
- var color by remember(n.id){mutableLongStateOf(n.color)};var design by remember(n.id){mutableStateOf(n.design)}
- val images= remember(n.id){mutableStateListOf<String>().apply{addAll(n.images)}}
- val ctx=LocalContext.current
- val picker= rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->uris.forEach{u->try{ctx.contentResolver.takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){};if(images.size<8)images.add(u.toString())}}
- Column(Modifier.fillMaxSize().padding(16.dp)){
- Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)};Spacer(Modifier.weight(1f));IconButton(onClick={}){Icon(Icons.Default.Undo,null,tint=Color.Gray)};IconButton(onClick={}){Icon(Icons.Default.Redo,null,tint=Color.Gray)};IconButton(onClick={onSave(n.copy(title=title,body=body,color=color,design=design,images=images.toList(),updated=System.currentTimeMillis()))}){Icon(Icons.Default.Check,null,tint=Color.White)}}
- OutlinedTextField(title,{title=it},Modifier.fillMaxWidth(),placeholder={Text("✎  Título da nota...")},singleLine=true,shape=RoundedCornerShape(15.dp))
- Spacer(Modifier.height(9.dp));OutlinedTextField(body,{body=it},Modifier.fillMaxWidth().weight(1f),placeholder={Text("Digite sua nota aqui...")},shape=RoundedCornerShape(15.dp))
- Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.SpaceEvenly){listOf("B","I","U","S","☷","↗").forEach{Text(it,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)}}
- OutlinedButton(onClick={picker.launch(arrayOf("image/*"))},shape=RoundedCornerShape(30.dp)){Icon(Icons.Default.Image,null);Spacer(Modifier.width(7.dp));Text("Adicionar imagem")}
- if(images.isNotEmpty())Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.padding(vertical=7.dp)){images.forEachIndexed{i,u->Box{AsyncImage(u,null,Modifier.size(width=150.dp,height=88.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop);IconButton(onClick={images.removeAt(i)},modifier=Modifier.align(Alignment.TopEnd)){Icon(Icons.Default.Close,null,tint=Color.White)}}}}
- Text("Cor da nota",color=Color.White,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(top=8.dp))
- Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){palette.forEach{c->Box(Modifier.size(34.dp).clip(RoundedCornerShape(50)).background(Color(c)).clickable{color=c},contentAlignment=Alignment.Center){if(color==c)Text("✓",color=Color.White)}}}
- Text("Design da nota",color=Color.White,fontWeight=FontWeight.SemiBold)
- Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)){designs.forEach{d->Column(Modifier.width(66.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF3B3442)).clickable{design=d}.padding(7.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(when(d){"Flores"->"❀";"Grade"->"▦";"Ondas"->"≋";"Corações"->"♡";else->"◻"},fontSize=24.sp,color=Color.White);Text(d,fontSize=9.sp,color=Color.White);if(design==d)Text("✓",color=purple)}}}
- if(n.title.isNotBlank()||n.body.isNotBlank())TextButton(onClick={onDelete(n.id)}){Text("Excluir nota",color=Color(0xFFE97878))}
- }
+@Composable
+private fun Editor(
+    n: Note,
+    onBack: () -> Unit,
+    onSave: (Note) -> Unit,
+    onDelete: (Long) -> Unit
+) {
+    var title by remember(n.id) { mutableStateOf(n.title) }
+    var body by remember(n.id) { mutableStateOf(n.body) }
+    var color by remember(n.id) { mutableLongStateOf(n.color) }
+    var design by remember(n.id) { mutableStateOf(n.design) }
+    val images = remember(n.id) { mutableStateListOf<String>().apply { addAll(n.images) } }
+    val imagesScrollState = rememberScrollState()
+    val colorsScrollState = rememberScrollState()
+    val designsScrollState = rememberScrollState()
+    val ctx = LocalContext.current
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { u ->
+            try {
+                ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+            }
+            if (images.size < 8) images.add(u.toString())
+        }
+    }
+
+    fun applyEasterEggs(input: String): String {
+        return input
+            .replace("{capivara}", "🦫🌿", ignoreCase = true)
+            .replace("{Minecraft}", "🟩", ignoreCase = true)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = null, tint = Color.White)
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = {}) {
+                Icon(Icons.Default.Undo, contentDescription = null, tint = Color.Gray)
+            }
+            IconButton(onClick = {}) {
+                Icon(Icons.Default.Redo, contentDescription = null, tint = Color.Gray)
+            }
+            IconButton(
+                onClick = {
+                    onSave(
+                        n.copy(
+                            title = title,
+                            body = body,
+                            color = color,
+                            design = design,
+                            images = images.toList(),
+                            updated = System.currentTimeMillis()
+                        )
+                    )
+                }
+            ) {
+                Icon(Icons.Default.Check, contentDescription = null, tint = Color.White)
+            }
+        }
+
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("✎  Título da nota...") },
+            singleLine = true,
+            shape = RoundedCornerShape(15.dp)
+        )
+
+        Spacer(Modifier.height(9.dp))
+
+        OutlinedTextField(
+            value = body,
+            onValueChange = { novoTexto ->
+                body = applyEasterEggs(novoTexto)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            placeholder = { Text("Digite sua nota aqui...") },
+            shape = RoundedCornerShape(15.dp)
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            listOf("B", "I", "U", "S", "☷", "↗").forEach { item ->
+                Text(
+                    text = item,
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        OutlinedButton(
+            onClick = { picker.launch(arrayOf("image/*")) },
+            shape = RoundedCornerShape(30.dp)
+        ) {
+            Icon(Icons.Default.Image, contentDescription = null)
+            Spacer(Modifier.width(7.dp))
+            Text("Adicionar imagem")
+        }
+
+        if (images.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 7.dp)
+                    .horizontalScroll(imagesScrollState),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                images.forEachIndexed { i, u ->
+                    Box {
+                        AsyncImage(
+                            model = u,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(width = 150.dp, height = 88.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                        IconButton(
+                            onClick = { images.removeAt(i) },
+                            modifier = Modifier.align(Alignment.TopEnd)
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = null, tint = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = "Cor da nota",
+            color = Color.White,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 9.dp)
+                .horizontalScroll(colorsScrollState),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            palette.forEach { c ->
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(c))
+                        .clickable { color = c },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (color == c) Text("✓", color = Color.White)
+                }
+            }
+        }
+
+        Text(
+            text = "Design da nota",
+            color = Color.White,
+            fontWeight = FontWeight.SemiBold
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 9.dp)
+                .horizontalScroll(designsScrollState),
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            designs.forEach { d ->
+                Column(
+                    modifier = Modifier
+                        .width(66.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF3B3442))
+                        .clickable { design = d }
+                        .padding(7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = when (d) {
+                            "Flores" -> "❀"
+                            "Grade" -> "▦"
+                            "Ondas" -> "≋"
+                            "Corações" -> "♡"
+                            else -> "◻"
+                        },
+                        fontSize = 24.sp,
+                        color = Color.White
+                    )
+                    Text(d, fontSize = 9.sp, color = Color.White)
+                    if (design == d) Text("✓", color = purple)
+                }
+            }
+        }
+
+        if (n.title.isNotBlank() || n.body.isNotBlank()) {
+            TextButton(onClick = { onDelete(n.id) }) {
+                Text("Excluir nota", color = Color(0xFFE97878))
+            }
+        }
+    }
 }
 
-@Composable private fun Settings(light:Boolean,onLight:(Boolean)->Unit,accent:Long,onAccent:(Long)->Unit,onBack:()->Unit){
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)){
- Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,null,tint=Color.White)};Text("Configurações",color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text("🦫",fontSize=30.sp)}
- Text("Personalização",color=Color.White,fontWeight=FontWeight.Bold);Text("Deixe o app com a sua cara!",color=Color.Gray,fontSize=12.sp)
- listOf("Tema" to "Claro / Escuro / Automático","Cores principais" to "Escolha sua cor favorita","Estilo dos cartões" to "Moderno, Clássico, Minimalista","Ícone do app" to "Escolha um estilo de ícone").forEach{(a,b)->Row(Modifier.fillMaxWidth().padding(top=9.dp).clip(RoundedCornerShape(13.dp)).background(surface).padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(when(a){"Tema"->"☾";"Cores principais"->"🎨";"Estilo dos cartões"->"▣";else->"🦫"},fontSize=25.sp);Spacer(Modifier.width(13.dp));Column(Modifier.weight(1f)){Text(a,color=Color.White,fontWeight=FontWeight.SemiBold);Text(b,color=Color.Gray,fontSize=11.sp)};Icon(Icons.Default.ChevronRight,null,tint=Color.Gray)}}
- Row(Modifier.fillMaxWidth().padding(top=14.dp),verticalAlignment=Alignment.CenterVertically){Text("Salvar automaticamente",color=Color.White,modifier=Modifier.weight(1f));Switch(true,{})}
- Row(Modifier.fillMaxWidth().padding(top=12.dp),verticalAlignment=Alignment.CenterVertically){Text("Tema claro",color=Color.White,modifier=Modifier.weight(1f));Switch(light,onLight)}
- Text("Cores principais",color=Color.White,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
- Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){palette.forEach{c->Box(Modifier.size(34.dp).clip(RoundedCornerShape(50)).background(Color(c)).clickable{onAccent(c.toLong())})}}
- Text("Capinotas • Suas ideias, do seu jeito!",color=Color.Gray,fontSize=12.sp,modifier=Modifier.padding(top=18.dp))
- }
+@Composable
+private fun Settings(
+    light: Boolean,
+    onLight: (Boolean) -> Unit,
+    accent: Long,
+    onAccent: (Long) -> Unit,
+    onBack: () -> Unit
+) {
+    val mainScroll = rememberScrollState()
+    val paletteScroll = rememberScrollState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(mainScroll)
+            .padding(18.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = null, tint = Color.White)
+            }
+            Text("Configurações", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text("🦫", fontSize = 30.sp)
+        }
+        Text("Personalização", color = Color.White, fontWeight = FontWeight.Bold)
+        Text("Deixe o app com a sua cara!", color = Color.Gray, fontSize = 12.sp)
+
+        listOf(
+            "Tema" to "Claro / Escuro / Automático",
+            "Cores principais" to "Escolha sua cor favorita",
+            "Estilo dos cartões" to "Moderno, Clássico, Minimalista",
+            "Ícone do app" to "Escolha um estilo de ícone"
+        ).forEach { (a, b) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 9.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(surface)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when (a) {
+                        "Tema" -> "☾"
+                        "Cores principais" -> "🎨"
+                        "Estilo dos cartões" -> "▣"
+                        else -> "🦫"
+                    },
+                    fontSize = 25.sp
+                )
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(a, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(b, color = Color.Gray, fontSize = 11.sp)
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Salvar automaticamente", color = Color.White, modifier = Modifier.weight(1f))
+            Switch(checked = true, onCheckedChange = {})
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Tema claro", color = Color.White, modifier = Modifier.weight(1f))
+            Switch(checked = light, onCheckedChange = onLight)
+        }
+
+        Text(
+            text = "Cores principais",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 18.dp)
+        )
+
+        Row(
+            modifier = Modifier
+                .padding(vertical = 12.dp)
+                .horizontalScroll(paletteScroll),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            palette.forEach { c ->
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(c))
+                        .clickable { onAccent(c.toLong()) }
+                )
+            }
+        }
+
+        Text(
+            text = "Capinotas • Suas ideias, do seu jeito!",
+            color = Color.Gray,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 18.dp)
+        )
+    }
 }
